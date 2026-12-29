@@ -1,0 +1,59 @@
+# Sorts a new issue with GitHub Copilot. Projects call it: see setup/support.yml.
+name: triage
+on:
+  workflow_call:
+    secrets:
+      COPILOT_TOKEN:
+        description: Fine-grained token with only the Copilot Requests permission
+        required: true
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      COPILOT_VERSION: "1.0.129"
+    concurrency:
+      group: triage-${{ github.repository }}-${{ github.event.issue.number }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: c-demone/ai-support
+          ref: main
+          persist-credentials: false
+      - id: ask
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+          EVENT: ${{ github.event_name }}
+          COMMENTER: ${{ github.event.comment.user.login }}
+          WORK: ${{ runner.temp }}
+        run: python3 triage/triage.py ask
+
+      # In an empty folder, with no tools and no token but its own.
+      - name: Ask Copilot
+        if: steps.ask.outputs.go == 'true'
+        continue-on-error: true
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_TOKEN }}
+          WORK: ${{ runner.temp }}
+        run: |
+          npm install -g --ignore-scripts "@github/copilot@$COPILOT_VERSION" >/dev/null
+          mkdir -p "$WORK/empty" && cd "$WORK/empty"
+          timeout 180 copilot -p "$(cat "$WORK/prompt.txt")" -s --no-ask-user --no-auto-update --no-custom-instructions \
+            --disable-builtin-mcps --disallow-temp-dir --available-tools=none > "$WORK/answer.txt"
+
+      - name: Label and reply
+        if: steps.ask.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+          WORK: ${{ runner.temp }}
+        run: python3 triage/triage.py answer

@@ -1,0 +1,6 @@
+{
+  "catena": {
+    "catena-py": "the pipeline engine: pipeline files, running jobs on clusters, the command line",
+    "catena-app": "the desktop and web app: drawing pipelines, windows and pages, installing the app"
+  }
+}
