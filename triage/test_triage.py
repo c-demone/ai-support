@@ -73,6 +73,26 @@ class Parts(unittest.TestCase):
             self.assertEqual(T.check(reply(belongs_in=said_), set(), {"catena-app"})["belongs_in"], want)
 
 
+class Labels(unittest.TestCase):
+    def test_every_label_we_use_has_a_style(self):
+        used = {*T.KINDS.values(), "needs-triage", "needs-info", "ready", "proposed", "duplicate", "security"}
+        self.assertEqual(set(T.styles()), used)
+
+    def test_makes_only_the_missing_ones(self):
+        calls = []
+
+        def gh(path, data=None):
+            calls.append((path, data))
+            return [{"name": "Bug"}] if data is None else None
+        real, T.gh = T.gh, gh
+        try:
+            T.label("me/x", 7, {"bug", "ready"})
+        finally:
+            T.gh = real
+        self.assertEqual([d["name"] for p, d in calls if p == "repos/me/x/labels"], ["ready"])
+        self.assertEqual(calls[-1], ("repos/me/x/issues/7/labels", {"labels": ["bug", "ready"]}))
+
+
 class Plans(unittest.TestCase):
     def plan(self, has=("needs-triage",), **k):
         return T.plan(T.check(reply(**k), {4}), set(has))
