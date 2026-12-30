@@ -15,6 +15,8 @@ One way of handling bug reports and requests for all my projects.
 | `ready` | The assistant's |
 | `proposed` | Mine |
 
+The labels are made the first time they're needed ([`setup/labels.yml`](setup/labels.yml)).
+
 ## What it can't do
 
 - Copilot has no tools and no access to the repository. It gets the report's text and answers a few fixed questions; a
@@ -35,7 +37,6 @@ is pointed out, and moved by hand. This repository is public, so private ones ar
 Any repository, new or old:
 
 1. Copy [`setup/support.yml`](setup/support.yml) to `.github/workflows/support.yml`.
-2. Add the labels in [`setup/labels.yml`](setup/labels.yml).
-3. Add the secret `COPILOT_TOKEN`: a [fine-grained token](https://github.com/settings/personal-access-tokens/new) with one
+2. Add the secret `COPILOT_TOKEN`: a [fine-grained token](https://github.com/settings/personal-access-tokens/new) with one
    account permission, **Copilot Requests**, and no repository access.
-4. If the project has more than one public repository, add them to `projects.json`.
+3. If the project has more than one public repository, add them to `projects.json`.

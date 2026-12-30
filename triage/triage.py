@@ -18,6 +18,7 @@ from pathlib import Path
 KINDS = {"bug": "bug", "feature": "enhancement", "question": "question", "docs": "docs"}
 MARK = "<!-- triage -->"
 PROJECTS = Path(__file__).resolve().parents[1] / "projects.json"
+LABELS = Path(__file__).resolve().parents[1] / "setup" / "labels.yml"
 MAX_ROUNDS = 3     # answers to one issue, so it can't go back and forth for ever
 MAX_A_DAY = 20     # new issues sorted in a day: a flood is left for a person
 BODY, COMMENT, OTHERS = 12_000, 3_000, 60
@@ -143,6 +144,21 @@ def plan(a: dict, labels: set[str]) -> tuple[set[str], set[str], str]:
     return add - labels, drop & labels, "\n".join(lines)
 
 
+def styles() -> dict[str, dict]:
+    """Each label's colour and description, from setup/labels.yml."""
+    found = re.findall(r"^- \{ name: (.+?), color: (\w+), description: (.+) \}$", LABELS.read_text(), re.M)
+    return {name: {"name": name, "color": color, "description": text} for name, color, text in found}
+
+
+def label(repo: str, number: int, names: set[str]) -> None:
+    """Adds the labels, first making any the repository doesn't have yet."""
+    have = {x["name"].lower() for x in gh(f"repos/{repo}/labels?per_page=100")}
+    for name in sorted(names):
+        if name.lower() not in have:
+            gh(f"repos/{repo}/labels", data=styles()[name])
+    gh(f"repos/{repo}/issues/{number}/labels", data={"labels": sorted(names)})
+
+
 def load():
     repo, number = os.environ["REPO"], int(os.environ["ISSUE"])
     issue = gh(f"repos/{repo}/issues/{number}")
@@ -172,11 +188,13 @@ def answer(work: Path) -> None:
                   set(parts(repo)) - {repo.split("/")[-1]})
     except (OSError, ValueError) as e:
         # Out of free requests, or a muddled answer: the issue keeps needs-triage, and a person picks it up.
-        print(f"::warning::Not sorted, it stays on needs-triage: {e}")
+        print(f"::warning::Not sorted, it waits on needs-triage: {e}")
+        if not {x["name"] for x in issue["labels"]} & {"needs-triage", "needs-info"}:
+            label(repo, number, {"needs-triage"})
         return
     add, drop, comment = plan(a, {x["name"] for x in issue["labels"]})
     if add:
-        gh(f"repos/{repo}/issues/{number}/labels", data={"labels": sorted(add)})
+        label(repo, number, add)
     for name in sorted(drop):
         gh("-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{name}")
     gh(f"repos/{repo}/issues/{number}/comments", data={"body": comment})
